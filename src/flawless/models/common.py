@@ -1,5 +1,3 @@
-
-
 import dataclasses
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -34,8 +32,9 @@ _ALIASES: dict[str, ResourceType] = {
     "s3_bucket": ResourceType.S3_BUCKET,
     "sg": ResourceType.SECURITY_GROUP,
     "security_group": ResourceType.SECURITY_GROUP,
-    "account": ResourceType.ACCOUNT
+    "account": ResourceType.ACCOUNT,
 }
+
 
 class SnapshotSource(str, Enum):
     STATIC = "static"
@@ -72,6 +71,7 @@ class ResourceRef:
     def __str__(self) -> str:
         return f"{self.type.value}:{self.id}"
 
+
 def parse_datetime(value: datetime | str | None) -> datetime | None:
     if value is None:
         return None
@@ -91,6 +91,7 @@ def parse_datetime(value: datetime | str | None) -> datetime | None:
         dt = dt.astimezone(timezone.utc)
     return dt
 
+
 def format_datetime(dt: datetime | None) -> str | None:
     if dt is None:
         return None
@@ -99,6 +100,7 @@ def format_datetime(dt: datetime | None) -> str | None:
     else:
         dt = dt.astimezone(timezone.utc)
     return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+
 
 def serialize_value(value: Any) -> Any:
     if isinstance(value, Enum):
@@ -118,13 +120,8 @@ def serialize_value(value: Any) -> Any:
         }
 
     if isinstance(value, dict):
-        return {
-            str(k): serialize_value(v)
-            for k, v in value.items()
-            if v is not None
-        }
+        return {str(k): serialize_value(v) for k, v in value.items() if v is not None}
 
     if isinstance(value, (list, tuple, set)):
         return [serialize_value(item) for item in value]
     return value
-

@@ -1,5 +1,3 @@
-
-
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -25,11 +23,13 @@ def test_resource_ref() -> None:
     ref = ResourceRef.parse("policy:arn:aws:iam::123:policy/x")
     assert ref.id == "arn:aws:iam::123:policy/x"
 
+
 def test_round_trip() -> None:
     ref = ResourceRef.parse("role:app")
     s = str(ref)
     ref2 = ResourceRef.parse(s)
     assert ref == ref2
+
 
 def test_hashable() -> None:
     ref1 = ResourceRef.parse("role:app")
@@ -45,55 +45,63 @@ def test_hashable() -> None:
     d: dict[ResourceRef, str] = {ref1: "violated"}
     assert d[ref2] == "violated"
 
-@pytest.mark.parametrize("raw", [
-    "app",
-    "role",
-    "role:",
-    "role:   ",
-    ":app",
-    "",
-    "unknown:app",
-])
 
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "app",
+        "role",
+        "role:",
+        "role:   ",
+        ":app",
+        "",
+        "unknown:app",
+    ],
+)
 def test_negative_parse(raw: str) -> None:
     with pytest.raises(ValueError):
         ResourceRef.parse(raw)
 
+
 def test_post_invalid_id() -> None:
     with pytest.raises(ValueError):
-        ResourceRef(ResourceType.IAM_ROLE, "    ")   
+        ResourceRef(ResourceType.IAM_ROLE, "    ")
 
-@pytest.mark.parametrize("value", [
-    None,
-    "",
-    "    ",
-])
 
+@pytest.mark.parametrize(
+    "value",
+    [
+        None,
+        "",
+        "    ",
+    ],
+)
 def test_parse_datetime_none(value: datetime | str | None) -> None:
     assert parse_datetime(value) is None
 
-@pytest.mark.parametrize("value", [
-    "2026-01-01T12:00:00Z",
-    "2026-01-01T14:00:00+02:00",
-    "2026-01-01T12:00:00",
-    datetime(2026, 1, 1, 12, 0),
-])
 
-
-def test_parse_datetime(value: datetime | str ) -> None:
+@pytest.mark.parametrize(
+    "value",
+    [
+        "2026-01-01T12:00:00Z",
+        "2026-01-01T14:00:00+02:00",
+        "2026-01-01T12:00:00",
+        datetime(2026, 1, 1, 12, 0),
+    ],
+)
+def test_parse_datetime(value: datetime | str) -> None:
     assert parse_datetime(value) == datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
+
 
 def test_format_datetime() -> None:
     dt_utc = datetime(2026, 1, 1, 0, 0, tzinfo=timezone.utc)
     dt_double = datetime(2026, 1, 1, 14, 0, tzinfo=timezone(timedelta(hours=2)))
     dt_naive = datetime(2026, 1, 1, 0, 0)
 
-
     assert format_datetime(None) is None
     assert format_datetime(dt_utc) == "2026-01-01T00:00:00Z"
     assert format_datetime(dt_double) == "2026-01-01T12:00:00Z"
     assert format_datetime(dt_naive) == "2026-01-01T00:00:00Z"
-
 
 
 @dataclass
@@ -107,6 +115,7 @@ class Payload:
     count: int
     is_public: bool
 
+
 def test_serialize_value() -> None:
     item = Payload(
         name="test",
@@ -116,7 +125,7 @@ def test_serialize_value() -> None:
         tags={"env": "prod", "skip": None},
         items=["a", "b"],
         count=0,
-        is_public=False
+        is_public=False,
     )
 
     result = serialize_value(item)
