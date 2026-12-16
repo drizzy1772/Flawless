@@ -80,7 +80,6 @@ class Statement:
     def is_allow(self) -> bool:
         return self.effect == Effect.ALLOW
 
-
     def condition_keys(self) -> set[str]:
         normalized_keys: set[str] = set()
         for operand in self.conditions.values():
@@ -92,3 +91,73 @@ class Statement:
                     normalized_low = key.lower()
                     normalized_keys.add(normalized_low)
         return normalized_keys
+
+    @classmethod
+    def from_dict(cls, raw: object) -> Statement:
+        if not isinstance(raw, dict):
+            raise PolicyParseError(f"Expected statement dict, got {type(raw).__name__}")
+
+        effect = Effect.parse(raw.get("Effect"))
+
+        actions = _normalize_str_list(raw.get("Action"), field_name="Action")
+        not_actions = _normalize_str_list(raw.get("NotAction"), field_name="NotAction")
+        resources = _normalize_str_list(raw.get("Resource"), field_name="Resource")
+        not_resources = _normalize_str_list(
+            raw.get("NotResource"), field_name="NotResource"
+        )
+        principals = _normalize_principals(raw.get("Principal"))
+
+        conditions: dict[str, dict[str, object]] = {}
+
+        raw_cond = raw.get("Condition")
+
+        if isinstance(raw_cond, dict):
+            for op, operand in raw_cond.items():
+                if isinstance(op, str):
+                    if isinstance(operand, dict):
+                        conditions[op] = dict(operand)
+                    else:
+                        continue
+        raw_sid = raw.get("Sid")
+        if raw_sid is not None and not isinstance(raw_sid, str):
+            raise PolicyParseError(
+                f"Statement Sid must be a string, got {type(raw_sid).__name__}"
+            )
+        return cls(
+            effect=effect,
+            actions=actions,
+            not_actions=not_actions,
+            resources=resources,
+            not_resources=not_resources,
+            principals=principals,
+            conditions=conditions,
+            sid=raw_sid,
+        )
+
+    def to_dict(self) -> dict[str, object]:
+
+        result: dict[str, object] = {"Effect": self.effect.value}
+
+        if self.sid is not None:
+            result["Sid"] = self.sid
+
+        if self.principals:
+            principals_result: dict[str, list[str]] = {}
+            for k, v in self.principals.items():
+                principals_result[k] = list(v)
+            result["Principal"] = principals_result
+
+        if self.actions:
+            result["Action"] = list(self.actions)
+        if self.not_actions:
+            result["NotAction"] = list(self.not_actions)
+        if self.resources:
+            result["Resource"] = list(self.resources)
+        if self.not_resources:
+            result["NotResource"] = list(self.not_resources)
+        if self.conditions:
+            result["Condition"] = {
+                op: dict(operand) for op, operand in self.conditions.items()
+            }
+
+        return result
