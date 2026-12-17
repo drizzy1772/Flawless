@@ -161,3 +161,37 @@ class Statement:
             }
 
         return result
+
+@dataclass(frozen=True)
+class PolicyDocument:
+    statements: tuple[Statement, ...] = ()
+    version: str | None = None
+    policy_id: str | None = None
+
+    @classmethod
+    def from_dict(cls, raw: object) -> PolicyDocument:
+        if not isinstance(raw, dict):
+            raise PolicyParseError(f"Expected policy dict, got {type(raw).__name__}")
+
+        raw_stmts = raw.get("Statement")
+
+        results: list[Statement] = []
+        if isinstance(raw_stmts, dict):
+            statements = (Statement.from_dict(raw_stmts),)
+        elif isinstance(raw_stmts, (list, tuple)):
+            for element in raw_stmts:
+                statement = Statement.from_dict(element)
+                results.append(statement)
+            statements = tuple(results)
+        else:
+            raise PolicyParseError("Policy Statement must be a dict or list")
+
+        raw_version = raw.get("Version")
+        raw_id = raw.get("Id")
+
+        if raw_version is not None and not isinstance(raw_version, str):
+            raise PolicyParseError("Policy Version must be a str")
+
+        if raw_id is not None and not isinstance(raw_id, str):
+            raise PolicyParseError("Policy Id must be a str")
+        return cls(statements=statements, raw_version=raw_version, raw_id=raw_id)
