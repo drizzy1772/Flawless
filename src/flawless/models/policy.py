@@ -179,6 +179,7 @@ class PolicyDocument:
         raw_stmts = raw.get("Statement")
 
         results: list[Statement] = []
+        statements: tuple[Statement, ...]
         if isinstance(raw_stmts, dict):
             statements = (Statement.from_dict(raw_stmts),)
         elif isinstance(raw_stmts, (list, tuple)):
