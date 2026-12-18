@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from enum import Enum
+from urllib.parse import unquote
 
 
 class PolicyParseError(Exception):
@@ -162,6 +164,7 @@ class Statement:
 
         return result
 
+
 @dataclass(frozen=True)
 class PolicyDocument:
     statements: tuple[Statement, ...] = ()
@@ -194,4 +197,31 @@ class PolicyDocument:
 
         if raw_id is not None and not isinstance(raw_id, str):
             raise PolicyParseError("Policy Id must be a str")
-        return cls(statements=statements, raw_version=raw_version, raw_id=raw_id)
+        return cls(statements=statements, version=raw_version, policy_id=raw_id)
+
+    @classmethod
+    def from_raw(cls, raw: object) -> PolicyDocument:
+        if isinstance(raw, str):
+            text = raw.strip()
+
+            if text.startswith(("%7B", "%7b")):
+                text = unquote(text)
+
+            try:
+                parsed = json.loads(text)
+            except json.JSONDecodeError as exc:
+                raise PolicyParseError(f"Invalid policy JSON: {exc}") from exc
+
+            return cls.from_dict(parsed)
+        return cls.from_dict(raw)
+
+    def to_dict(self) -> dict[str, object]:
+        result: dict[str, object] = {}
+        if self.version is not None:
+            result["Version"] = self.version
+
+        if self.policy_id is not None:
+            result["Id"] = self.policy_id
+
+        result["Statement"] = [stmt.to_dict() for stmt in self.statements]
+        return result
