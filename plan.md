@@ -56,7 +56,7 @@ Total: roughly 6 to 8 weeks.
 ### Phase 1: Core and AWS auditor
 
 * \[x\] 1.1 `models/common.py`: `ResourceRef`, enums, datetime parsing, serialisation helpers
-* \[x\] 1.2 `models/policy.py`: IAM policy normalisation, `PolicyParseError`
+* \[x\] 1.2 `models/policy.py`: IAM policy normalisation, `PolicyParseError`, and `tests/test_policy.py` (11 tests passing)
 * \[ \] 1.3 `models/finding.py`: `Severity` ordering, `Finding`, stable fingerprint
 * \[ \] 1.4 `models/snapshot.py`: entities, `from_dict` / `to_dict`, lossless round trip, room for `sql_migrations`
 * \[ \] 1.5 `rules/base.py` and `rules/helpers.py`: `RuleMeta`, registry, wildcard matching, policy iteration
