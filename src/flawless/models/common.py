@@ -129,5 +129,3 @@ def serialize_value(value: Any) -> Any:
     if isinstance(value, (list, tuple, set)):
         return [serialize_value(item) for item in value]
     return value
-
-
