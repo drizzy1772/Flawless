@@ -112,6 +112,10 @@ def serialize_value(value: Any) -> Any:
     if isinstance(value, ResourceRef):
         return str(value)
 
+    to_dict = getattr(value, "to_dict", None)
+    if callable(to_dict):
+        return to_dict()
+
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
         return {
             f.name: serialize_value(getattr(value, f.name))
@@ -125,3 +129,5 @@ def serialize_value(value: Any) -> Any:
     if isinstance(value, (list, tuple, set)):
         return [serialize_value(item) for item in value]
     return value
+
+
