@@ -137,7 +137,140 @@ class EnvironmentSnapshot:
             for f in fields(self)
             if getattr(self, f.name) is not None
         }
- 
+
+    @classmethod
+    def from_dict(cls, raw: dict[str, object]) -> EnvironmentSnapshot:
+        schema_version = str(raw.get("schema_version", "1"))
+        source = SnapshotSource(str(raw.get("source", SnapshotSource.STATIC.value)))
+
+        raw_account_id = raw.get("account_id")
+        raw_region = raw.get("region")
+        raw_collected_at = raw.get("collected_at")
+        raw_endpoint_url = raw.get("endpoint_url")
+        raw_sql_baseline = raw.get("sql_baseline")
+        raw_users = raw.get("users")
+        raw_roles = raw.get("roles")
+        raw_policies = raw.get("policies")
+        raw_buckets = raw.get("buckets")
+        raw_security_groups = raw.get("security_groups")
+        raw_rds_instances = raw.get("rds_instances")
+        raw_links = raw.get("links")
+        raw_sql_migrations = raw.get("sql_migrations")
+        raw_hints = raw.get("sql_table_hints")
+        raw_meta = raw.get("metadata")
+
+        account_id: str | None = None
+        if isinstance(raw_account_id, str):
+            account_id = raw_account_id
+
+        region: str | None = None
+        if isinstance(raw_region, str):
+            region = raw_region
+
+        collected_at: datetime | None = None
+        if isinstance(raw_collected_at, (str, datetime)):
+            collected_at = parse_datetime(raw_collected_at)
+
+        endpoint_url: str | None = None
+        if isinstance(raw_endpoint_url, str):
+            endpoint_url = raw_endpoint_url
+
+        sql_baseline: str | None = None
+        if isinstance(raw_sql_baseline, str):
+            sql_baseline = raw_sql_baseline
+
+        if isinstance(raw_users, (list, tuple)):
+            users = tuple(
+                _parse_user(item) for item in raw_users if isinstance(item, dict)
+            )
+        else:
+            users = ()
+
+        if isinstance(raw_roles, (list, tuple)):
+            roles = tuple(
+                _parse_role(item) for item in raw_roles if isinstance(item, dict)
+            )
+        else:
+            roles = ()
+
+        if isinstance(raw_policies, (list, tuple)):
+            policies = tuple(
+                _parse_policy(item) for item in raw_policies if isinstance(item, dict)
+            )
+        else:
+            policies = ()
+
+        if isinstance(raw_buckets, (list, tuple)):
+            buckets = tuple(
+                _parse_bucket(item) for item in raw_buckets if isinstance(item, dict)
+            )
+        else:
+            buckets = ()
+
+        if isinstance(raw_security_groups, (list, tuple)):
+            security_groups = tuple(
+                _parse_security_group(item)
+                for item in raw_security_groups
+                if isinstance(item, dict)
+            )
+        else:
+            security_groups = ()
+
+        if isinstance(raw_rds_instances, (list, tuple)):
+            rds_instances = tuple(
+                _parse_rds_instance(item)
+                for item in raw_rds_instances
+                if isinstance(item, dict)
+            )
+        else:
+            rds_instances = ()
+
+        if isinstance(raw_links, (list, tuple)):
+            links = tuple(
+                _parse_link(item) for item in raw_links if isinstance(item, dict)
+            )
+        else:
+            links = ()
+
+        if isinstance(raw_sql_migrations, (list, tuple)):
+            sql_migrations = tuple(
+                _parse_sql_migration(item)
+                for item in raw_sql_migrations
+                if isinstance(item, dict)
+            )
+        else:
+            sql_migrations = ()
+
+        sql_table_hints: dict[str, dict[str, object]] = {}
+        if isinstance(raw_hints, dict):
+            for k, v in raw_hints.items():
+                if isinstance(v, dict):
+                    sql_table_hints[str(k)] = dict(v)
+
+        metadata: dict[str, object] = {}
+        if isinstance(raw_meta, dict):
+            metadata = dict(raw_meta)
+
+        return cls(
+            schema_version=schema_version,
+            source=source,
+            account_id=account_id,
+            region=region,
+            collected_at=collected_at,
+            endpoint_url=endpoint_url,
+            users=users,
+            roles=roles,
+            policies=policies,
+            buckets=buckets,
+            security_groups=security_groups,
+            rds_instances=rds_instances,
+            links=links,
+            sql_migrations=sql_migrations,
+            sql_baseline=sql_baseline,
+            sql_table_hints=sql_table_hints,
+            metadata=metadata,
+        )
+
 
 def _parse_access_key(raw: dict[str, object]) -> AccessKey:
     id = str(raw["id"])
@@ -171,11 +304,11 @@ def _parse_ingress_rule(raw: dict[str, object]) -> IngressRule:
     source_sg = raw.get("source_sg_ids")
 
     from_port: int | None = None
-    if isinstance(from_p, int):
+    if isinstance(from_p, int) and not isinstance(from_p, bool):
         from_port = from_p
 
     to_port: int | None = None
-    if isinstance(to_p, int):
+    if isinstance(to_p, int) and not isinstance(to_p, bool):
         to_port = to_p
 
     if isinstance(v4, (list, tuple)):
@@ -392,7 +525,7 @@ def _parse_rds_instance(raw: dict[str, object]) -> RDSInstance:
         arn = raw_arn
 
     port: int | None = None
-    if isinstance(raw_port, int):
+    if isinstance(raw_port, int) and not isinstance(raw_port, bool):
         port = raw_port
 
     publicly_accessible: bool | None = None
@@ -469,4 +602,3 @@ def _parse_sql_migration(raw: dict[str, object]) -> SqlMigration:
         transactional=transactional,
         database=database,
     )
-
