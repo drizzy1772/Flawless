@@ -48,6 +48,7 @@ class SnapshotSource(str, Enum):
 class ResourceRef:
     type: ResourceType
     id: str
+    arn: str | None = None
 
     def __post_init__(self) -> None:
         if not self.id or not self.id.strip():
