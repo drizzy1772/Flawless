@@ -2,7 +2,7 @@
 
 > Working title: **flawless** (formerly `permlens`). Rebuild of the SeeAI project into a security tool that detects misconfigured AWS permissions, audits SQL migrations, and correlates both into attack paths.
 >
-> Companion documents: `SPEC.md` (technical specification) and `ARCHITECTURE.md` (architecture & ADRs).
+> Companion documents: [SPEC-AWS.md](./SPEC-AWS.md) (technical specification) and [ARCHITECTURE.md](./ARCHITECTURE.md) (architecture & ADRs) and [DATABASE.md](./DATABASE.md) (database design).
 
 ## 1. Goal
 
@@ -31,7 +31,7 @@ Both auditors emit the same `Finding` and read the same `EnvironmentSnapshot`, s
 | 0 | Project setup | 1 day | Repo, pytest, ruff, strict mypy, CI |
 | 1 | Core and AWS auditor | about 2 weeks | Models, 10 AWS rules, static collector, CLI |
 | 2 | SQL auditor | 1.5 to 2 weeks | Migration replay engine, 10 SQL rules |
-| 3 | Findings DB and API | about 1.5 weeks | Postgres, FastAPI, scan history, statuses |
+| 3 | Findings DB and API | about 1.5 weeks | Findings API, scan history, status tracking |
 | 4 | Correlation | about 1 week | 4 attack-path rules, demo environment |
 | 5 | Live AWS, CI integration, reports | about 1.5 weeks | boto3 collector, GitHub Action, HTML report |
 | 6 | LLM explanations and polish | about 1 week | Explanations, extra rules, README, demo |
@@ -70,33 +70,30 @@ Total: roughly 6 to 8 weeks.
 
 ### Phase 2: SQL auditor
 
-* \[ \] Migration discovery and ordering (Flyway `V` and `R`, golang-migrate `up` and `down`, numeric and timestamp prefixes)
-* \[ \] Statement splitting with the sqlglot tokenizer, then per-statement parsing
-* \[ \] Regex fallback classifier for statements sqlglot does not parse well
-* \[ \] `SchemaState` model and transition rules
-* \[ \] Uncertainty tracking, missing-baseline warning, optional `--baseline schema.sql`
-* \[ \] Transaction context, `lock_timeout` awareness, inline directives (`flawless:ignore`, `flawless:rows`)
-* \[ \] The 10 SQL rules (SQL-001 to SQL-010) with fixtures
-* \[ \] Optional: oracle test comparing the replayed state with a real Postgres container
+- [ ] Discover, order, and replay SQL migrations to audit schema changes.
+- [ ] Account for incomplete schema history and migration execution context.
+- [ ] Implement and test the 10 SQL rules (SQL-001 to SQL-010).
+- [ ] Optionally validate replay against PostgreSQL.
+
+See [DATABASE.md](./DATABASE.md#sql-migration-audit) for the replay design.
 
 **Done when:** a multi-migration "vulnerable project" triggers all 10 rules, a clean project triggers none, and a table with unknown state produces no state-based finding.
 
 ### Phase 3: Findings database and API
 
-* \[ \] SQLAlchemy 2.0 async models, Alembic migrations (run the SQL auditor on them in CI)
-* \[ \] Ingest service: upsert by `(project_id, fingerprint)`, status state machine, auto-fix eligibility, deterministic advisory lock, idempotency
-* \[ \] Pydantic schemas and mappers in `api/` only
-* \[ \] Endpoints: projects, scans, findings, diff, CI gate, summary, rules catalog, health
-* \[ \] API-key authentication
-* \[ \] Tests against a real Postgres (not SQLite)
+See [[DATABASE]] for the storage design and ingest behavior.
 
-**Done when:** re-ingesting a scan creates no duplicates, partial scans fix nothing, reopen and ignore expiry work, and concurrent ingests stay consistent.
+- [ ] Set up findings persistence and scan history.
+- [ ] Implement reliable scan ingestion and finding status tracking.
+- [ ] Expose project, scan, finding, diff, CI gate, summary, rule catalog, and health endpoints.
+- [ ] Add API-key authentication.
+- [ ] Verify scan ingestion, status transitions, and concurrency in integration tests.
 
 ### Phase 4: Correlation
 
 * \[ \] `environment.yaml` loader for declared links
 * \[ \] `SqlMigration.database` mapping from migration directory to RDS instance
-* \[ \] COR-001 to COR-004 (see `SPEC.md`)
+* \[ \] COR-001 to COR-004 (see [SPEC-AWS.md](./SPEC-AWS.md))
 * \[ \] Deliberately vulnerable demo environment
 
 **Done when:** one command on the demo environment prints the attack-path findings.
@@ -123,12 +120,12 @@ Total: roughly 6 to 8 weeks.
 
 ## 5. Cross-cutting practices
 
-* **Tests first.** Behavior tables in `SPEC.md` become parametrized tests.
+* **Tests first.** Behavior tables in [SPEC-AWS.md](./SPEC-AWS.md) become parametrized tests.
 * **One commit per task**, with clear messages.
 * **CI from day one:** ruff, `mypy --strict`, pytest.
 * **Fixture library target:** 30+ intentionally bad policies and migrations with expected findings.
 * **Determinism:** same input gives identical findings, order and fingerprints.
-* **Docs stay current:** update `SPEC.md` and `ARCHITECTURE.md` whenever a decision changes.
+* **Docs stay current:** update the relevant companion document whenever a decision changes.
 
 ## 6. Decisions log
 
@@ -141,26 +138,19 @@ Total: roughly 6 to 8 weeks.
 | Pydantic | Only at the `api/` boundary (Phase 3) |
 | Static AWS input | Normalised snapshot JSON and native `get-account-authorization-details` output |
 | Snapshot and SQL | `EnvironmentSnapshot` has room for `sql_migrations`, so all rules share `Rule.check(snapshot)` |
-| SQL dialect (v1) | Postgres only |
-| Missing SQL baseline | Warning, pre-existing tables marked `uncertain`, optional `--baseline schema.sql` |
-| Migration naming | All styles supported in v1 |
 | Live testing | `aws-emulator` in Docker Compose, falling back to moto server or LocalStack |
-| Rule set for Step 1 | The 10 AWS rules listed in `SPEC.md`; extra batch later |
+| Rule set for Step 1 | The 10 AWS rules listed in [SPEC-AWS.md](./SPEC-AWS.md); extra batch later |
 
 ### Open (confirm before Phase 3)
 
-1. Do ignored findings that disappear stay `ignored`? (Recommended: yes, the suppression survives.)
-2. Is `scope_key` set by the CLI (`--scope`) with a default, or derived automatically?
-3. Raw snapshot storage: off by default, opt-in per project? (Recommended.)
-4. Server-side scan endpoint: ingest only in v1? (Recommended.)
+1. Server-side scan endpoint: ingest only in v1? (Recommended.)
+2. Resolve the open storage decisions in [[DATABASE]].
 
 ## 7. Risks and mitigations
 
 | Risk | Mitigation |
 | --- | --- |
-| sqlglot does not parse some Postgres DDL | Regex fallback, `UNKNOWN` statements, uncertainty tracking, measure coverage on real migrations |
 | False positives destroy trust | Mitigation fixtures, severity downgrade on conditions, skip on unknown data |
 | Correlation becomes a pile of special cases | Cap at 4 to 5 hand-written rules with a declared link model |
 | Emulator coverage gaps | Treat HTTP 501 as "service not covered", record in metadata, keep moto and LocalStack as fallbacks |
 | Scope creep | Stop points after each phase, no features outside the plan without updating this file |
-| Sensitive data in stored evidence | Redaction hook, never store secrets, snapshot storage off by default |

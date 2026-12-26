@@ -77,7 +77,7 @@ CLI and API call `engine.run(snapshot) -> AuditResult`. They never call individu
 
 ### Testing
 - Every rule ships with 3 fixtures: known-bad, known-good, mitigation.
-- Tests are parametrized from SPEC.md behavior tables.
+- Tests are parametrized from [SPEC-AWS.md](./SPEC-AWS.md) behavior tables.
 - No network in unit tests. Integration tests use aws-emulator (Docker Compose).
 - Target: 30+ intentionally bad policies and migrations in the fixture library.
 

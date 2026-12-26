@@ -5,8 +5,8 @@ Static analysis tool for AWS permissions, Postgres SQL migrations, and cross-lay
 ## Completed
 
 - **Phase 0 — Project setup** (done)
-  - Repository structure, `pyproject.toml`, `.gitignore`, and `.github/workflows/ci.yml` (ruff, mypy, pytest).
-  - Architecture and spec docs (`architecture.md`, `SPEC-AWS.md`, `plan.md`, `docs/adr/001-language.md`).
+  - Repository structure, `pyproject.toml`, `.gitignore`, and `.github/workflows/ci.yml` (mypy and pytest on Python 3.10).
+  - Architecture, roadmap, and specification in `ai-workspace/`, with the language ADR in `docs/adr/`.
   - `tests/test_common.py` (20 passing tests).
 - **Phase 1 — Core models & rule framework** (done)
   - `src/flawless/models/common.py`: `ResourceRef`, core enums, datetime parsing, serialization helpers.
@@ -17,13 +17,13 @@ Static analysis tool for AWS permissions, Postgres SQL migrations, and cross-lay
   - `src/flawless/rules/helpers.py`: `policy_index`, `iter_principal_policies`, `action_matches`, `has_wildcard_resource`, `is_wildcard_action`, `is_service_wildcard`.
 - **Phase 1.6 — AWS rules** (in progress)
   - `src/flawless/rules/aws/iam_001.py`: `IAM001Rule` ("Admin wildcard") implemented — checks `AdministratorAccess` managed policy attachments and `Allow` statements with `*` action & `*` resource (downgrades to `HIGH` when conditioned, otherwise `CRITICAL`).
-  - `tests/test_iam_001.py`: 1 passing test (`test_known_bad_wildcard`).
-- **Unit tests**: **40 passing** (`test_common.py`: 20, `test_policy.py`: 11, `test_finding.py`: 5, `test_snapshot.py`: 3, `test_iam_001.py`: 1).
+  - `tests/test_iam_001.py`: 4 passing tests covering the admin wildcard, an `AdministratorAccess` attachment, a scoped allow and wildcard deny, and the severity downgrade for a conditioned wildcard.
+  - `src/flawless/rules/aws/iam_002.py`: `IAM002Rule` ("Service wildcard action") implemented in the checkout — flags service-wide `Allow` actions on `*` resources as `HIGH` (`CRITICAL` for `iam:*` and `organizations:*`) and skips statements with a global action wildcard covered by IAM-001. `tests/test_iam_002.py` covers severity, scoped actions, and overlap with IAM-001.
+  - `src/flawless/rules/aws/iam_003.py`: `IAM003Rule` flags Allow with NotAction or NotResource paired with global or service-wide actions. Tests cover users, roles, attached and inline policies, safe statements, and Deny.
 
 ## Next Steps (Remaining Phase 1 & Later)
 
-- Expand `tests/test_iam_001.py` with known-good, conditioned/mitigation, and `AdministratorAccess` cases.
-- Phase 1.6: Implement remaining AWS rules (`IAM-002`–`IAM-008`, `NET-001`, `S3-001`) with fixtures and tests.
+- Phase 1.6: Implement remaining AWS rules (`IAM-004`–`IAM-008`, `NET-001`, `S3-001`) with fixtures and tests.
 - Phase 1.7: `engine.py` rule runner.
 - Phase 1.8: `collectors/static.py` snapshot/IAM loader.
 - Phase 1.9: `src/flawless/cli.py` (currently a stub).
@@ -33,6 +33,6 @@ Static analysis tool for AWS permissions, Postgres SQL migrations, and cross-lay
 
 ## Current Status
 
-- **Tests**: 40 passed (`pytest -q`).
+- **Tests**: 54 passed (`pytest -q`).
 - **Lint**: `ruff check .` — All checks passed.
-- **Type check**: `mypy src tests` — Success: no issues found in 17 source files.
+- **Type check**: `mypy --strict src tests` — Success.
