@@ -73,10 +73,11 @@ class S3001Rule(Rule):
                 for key in cond_keys:
                     if key in RESTRICTING_CONDITION_KEYS:
                         has_restriction = True
+                        break
+                if has_restriction:
+                    continue
 
-                        if has_restriction:
-                            continue
-
+                is_write = False
                 for action in stmt.actions:
                     low = action.lower()
                     if (
@@ -86,33 +87,31 @@ class S3001Rule(Rule):
                     ):
                         is_write = True
 
-                    is_write = False
-
-                    if is_write:
-                        severity = Severity.CRITICAL
-                    else:
-                        severity = Severity.HIGH
-
+                if is_write:
+                    severity = Severity.CRITICAL
+                else:
                     severity = Severity.HIGH
-                    findings.append(
-                        Finding(
-                            rule_id=self.meta.id,
-                            title=self.meta.title,
-                            severity=severity,
-                            category=self.meta.category,
-                            auditor=self.meta.auditor,
-                            resource=resource,
-                            description=f"Bucket {bucket.name} policy statement {idx} allows public principal",
-                            remediation=self.meta.remediation,
-                            source=snapshot.source,
-                            evidence={
-                                "statement_index": idx,
-                                "principal": stmt.principals,
-                                "actions": list(stmt.actions),
-                            },
-                            references=self.meta.references,
-                            tags=self.meta.tags,
-                            discriminator=f"{bucket.name}:{idx}",
-                        )
+
+                severity = Severity.HIGH
+                findings.append(
+                    Finding(
+                        rule_id=self.meta.id,
+                        title=self.meta.title,
+                        severity=severity,
+                        category=self.meta.category,
+                        auditor=self.meta.auditor,
+                        resource=resource,
+                        description=f"Bucket {bucket.name} policy statement {idx} allows public principal",
+                        remediation=self.meta.remediation,
+                        source=snapshot.source,
+                        evidence={
+                            "statement_index": idx,
+                            "principal": stmt.principals,
+                            "actions": list(stmt.actions),
+                        },
+                        references=self.meta.references,
+                        tags=self.meta.tags,
+                        discriminator=f"{bucket.name}:{idx}",
                     )
+                )
         return findings
