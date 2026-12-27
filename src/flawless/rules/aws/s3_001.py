@@ -64,17 +64,7 @@ class S3001Rule(Rule):
                 if not stmt.is_allow:
                     continue
 
-                is_public = (
-                    stmt.principals == "*"
-                    or (
-                        isinstance(stmt.principals, dict)
-                        and stmt.principals.get("AWS") == "*"
-                    )
-                    or (
-                        isinstance(stmt.principals, dict)
-                        and "*" in stmt.principals.get("AWS", [])
-                    )
-                )
+                is_public = "*" in stmt.principals.get("AWS", "")
                 if not is_public:
                     continue
 
@@ -99,9 +89,9 @@ class S3001Rule(Rule):
                     is_write = False
 
                     if is_write:
-                        is_write = Severity.CRITICAL
-                    elif not is_write:
-                        is_write = Severity.HIGH
+                        severity = Severity.CRITICAL
+                    else:
+                        severity = Severity.HIGH
 
                     severity = Severity.HIGH
                     findings.append(
@@ -125,4 +115,4 @@ class S3001Rule(Rule):
                             discriminator=f"{bucket.name}:{idx}",
                         )
                     )
-                return findings
+        return findings
