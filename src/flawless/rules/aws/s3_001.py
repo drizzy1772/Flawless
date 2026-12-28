@@ -92,7 +92,6 @@ class S3001Rule(Rule):
                 else:
                     severity = Severity.HIGH
 
-                severity = Severity.HIGH
                 findings.append(
                     Finding(
                         rule_id=self.meta.id,

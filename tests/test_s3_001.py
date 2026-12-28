@@ -1,4 +1,3 @@
-
 from flawless.models.finding import Severity
 from flawless.models.policy import PolicyDocument
 from flawless.models.snapshot import EnvironmentSnapshot, S3Bucket
@@ -26,7 +25,7 @@ def test_known_bad_public_write_is_critical() -> None:
 
     assert len(findings) == 1
     assert findings[0].rule_id == "S3-001"
-    assert findings[0].severity == Severity.HIGH
+    assert findings[0].severity == Severity.CRITICAL
 
 
 def test_known_bad_public_read_is_high() -> None:
