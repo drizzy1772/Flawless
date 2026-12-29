@@ -20,10 +20,13 @@ Static analysis tool for AWS permissions, Postgres SQL migrations, and cross-lay
   - `tests/test_iam_001.py`: 4 passing tests covering the admin wildcard, an `AdministratorAccess` attachment, a scoped allow and wildcard deny, and the severity downgrade for a conditioned wildcard.
   - `src/flawless/rules/aws/iam_002.py`: `IAM002Rule` ("Service wildcard action") implemented in the checkout — flags service-wide `Allow` actions on `*` resources as `HIGH` (`CRITICAL` for `iam:*` and `organizations:*`) and skips statements with a global action wildcard covered by IAM-001. `tests/test_iam_002.py` covers severity, scoped actions, and overlap with IAM-001.
   - `src/flawless/rules/aws/iam_003.py`: `IAM003Rule` flags Allow with NotAction or NotResource paired with global or service-wide actions. Tests cover users, roles, attached and inline policies, safe statements, and Deny.
+  - `src/flawless/rules/aws/iam_004.py` & `tests/test_iam_004.py`: `IAM004Rule` flags IAM privilege-escalation actions (including `iam:PassRole` without `iam:PassedToService` condition) on `*` resources.
+  - `src/flawless/rules/aws/net_001.py` & `tests/test_net_001.py`: `NET001Rule` flags exposed security group ingress rules.
+  - `src/flawless/rules/aws/s3_001.py` & `tests/test_s3_001.py`: `S3001Rule` flags insecure S3 bucket configurations.
 
 ## Next Steps (Remaining Phase 1 & Later)
 
-- Phase 1.6: Implement remaining AWS rules (`IAM-004`–`IAM-008`, `NET-001`, `S3-001`) with fixtures and tests.
+- Phase 1.6: Implement remaining AWS rules (`IAM-005`–`IAM-008`) with fixtures and tests.
 - Phase 1.7: `engine.py` rule runner.
 - Phase 1.8: `collectors/static.py` snapshot/IAM loader.
 - Phase 1.9: `src/flawless/cli.py` (currently a stub).
@@ -33,6 +36,6 @@ Static analysis tool for AWS permissions, Postgres SQL migrations, and cross-lay
 
 ## Current Status
 
-- **Tests**: 54 passed (`pytest -q`).
+- **Tests**: 67 passed (`pytest -q`).
 - **Lint**: `ruff check .` — All checks passed.
 - **Type check**: `mypy --strict src tests` — Success.
