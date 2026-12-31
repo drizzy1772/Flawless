@@ -12,8 +12,8 @@ ACCOUNT_ID_RE = re.compile(r"^arn:aws[^:]*:iam::(\d{12}):|^(\d{12})$")
 
 CROSS_ACCOUNT_CONDITIONS: frozenset[str] = frozenset(
     {
-        "sts:ExternalId",
-        "aws:PrincipalOrgID",
+        "sts:externalid",
+        "aws:principalorgid",
         "aws:multifactorauthpresent",
     }
 )
