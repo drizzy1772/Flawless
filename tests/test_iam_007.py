@@ -1,53 +1,63 @@
-from __future__ import annotations
-
-from typing import ClassVar
-
-from flawless.models.common import ResourceRef, ResourceType
-from flawless.models.finding import Auditor, Category, Finding, Severity
-from flawless.models.snapshot import EnvironmentSnapshot
-from flawless.rules.base import Rule, RuleMeta, register_rule
+from flawless.models.finding import Severity
+from flawless.models.snapshot import EnvironmentSnapshot, IAMUser
+from flawless.rules.aws.iam_007 import IAM007Rule
 
 
-@register_rule
-class IAM007Rule(Rule):
-    meta: ClassVar[RuleMeta] = RuleMeta(
-        id="IAM-007",
-        title="IAM console user without MFA",
-        default_severity=Severity.HIGH,
-        category=Category.IAM,
-        auditor=Auditor.IAM,
-        description="IAM user has console password access enabled without MFA.",
-        remediation="Enable MFA for the IAM user or disable console password access.",
-        references=(),
-        tags=("iam", "mfa", "console-access"),
+def test_known_bad_console_user_without_mfa() -> None:
+    user = IAMUser(
+        name="alice",
+        arn="arn:aws:iam::123456789012:user/alice",
+        password_enabled=True,
+        mfa_enabled=False,
     )
 
-    def check(self, snapshot: EnvironmentSnapshot) -> list[Finding]:
+    snapshot = EnvironmentSnapshot(users=(user,))
 
-        findings: list[Finding] = []
+    findings = IAM007Rule().check(snapshot)
 
-        for user in snapshot.users:
-            if user.password_enabled is not True:
-                continue
+    assert len(findings) == 1
+    assert findings[0].rule_id == "IAM-007"
+    assert findings[0].severity == Severity.HIGH
+    assert findings[0].resource.id == "alice"
 
-            if user.mfa_enabled is not False:
-                continue
 
-            resource = ResourceRef(ResourceType.IAM_USER, user.name, user.arn)
+def test_known_good_mfa_enabled_or_no_console_password() -> None:
 
-            findings.append(
-                Finding(
-                    rule_id=self.meta.id,
-                    title=self.meta.title,
-                    severity=Severity.HIGH,
-                    category=self.meta.category,
-                    auditor=self.meta.auditor,
-                    resource=resource,
-                    description=f"IAM user {user.name} has console password access without MFA.",
-                    remediation=self.meta.remediation,
-                    source=snapshot.source,
-                    evidence={"password_enabled": True, "mfa_enabled": False},
-                    discriminator="no-mfa",
-                )
-            )
-        return findings
+    u1 = IAMUser(
+        name="u1",
+        password_enabled=True,
+        mfa_enabled=True,
+    )
+
+    u2 = IAMUser(
+        name="u2",
+        password_enabled=False,
+        mfa_enabled=False,
+    )
+
+    snapshot = EnvironmentSnapshot(users=(u1, u2))
+
+    findings = IAM007Rule().check(snapshot)
+
+    assert findings == []
+
+
+def test_unknown_fields_skipped() -> None:
+
+    u1 = IAMUser(
+        name="u1",
+        password_enabled=None,
+        mfa_enabled=False,
+    )
+
+    u2 = IAMUser(
+        name="u2",
+        password_enabled=True,
+        mfa_enabled=None,
+    )
+
+    snapshot = EnvironmentSnapshot(users=(u1, u2))
+
+    findings = IAM007Rule().check(snapshot)
+
+    assert findings == []
